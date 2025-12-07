@@ -1,0 +1,18 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Frontend files
+frontend/**/*.ts text eol=lf
+frontend/**/*.html text eol=lf
+frontend/**/*.css text eol=lf
+frontend/**/*.json text eol=lf
+
+# Backend files
+backend/**/*.py text eol=lf
+
+# Shell scripts
+*.sh text eol=lf
+
+# Markdown
+*.md text eol=lf
+

@@ -1,0 +1,245 @@
+<div class="container">
+  <div class="card">
+    <h1>📸 Photo Tool - 照片处理工具</h1>
+    <p>一个功能强大的照片处理工具，支持 RAW 解码、图像处理、质量检测和元数据读取</p>
+  </div>
+
+  <div class="card">
+    <div class="tabs">
+      <button class="tab" [class.active]="activeTab === 'upload'" (click)="switchTab('upload')">
+        文件上传
+      </button>
+      <button class="tab" [class.active]="activeTab === 'raw'" (click)="switchTab('raw')">
+        RAW 解码
+      </button>
+      <button class="tab" [class.active]="activeTab === 'process'" (click)="switchTab('process')">
+        图像处理
+      </button>
+      <button class="tab" [class.active]="activeTab === 'quality'" (click)="switchTab('quality')">
+        质量检测
+      </button>
+      <button class="tab" [class.active]="activeTab === 'metadata'" (click)="switchTab('metadata')">
+        元数据
+      </button>
+    </div>
+
+    <!-- 文件上传 -->
+    <div class="tab-content" [class.active]="activeTab === 'upload'">
+      <h2>上传照片</h2>
+      <div class="input-group">
+        <div class="checkbox-group">
+          <input type="checkbox" id="batchMode" [(ngModel)]="batchMode" (change)="toggleBatchMode()">
+          <label for="batchMode"><strong>批量处理模式</strong></label>
+        </div>
+      </div>
+      <div class="input-group">
+        <label>{{ batchMode ? '选择多个文件（可多选）' : '选择文件' }}</label>
+        <input type="file" [multiple]="batchMode" accept="image/*,.raw,.cr2,.nef,.arw" (change)="onFileSelected($event)">
+      </div>
+      <div *ngIf="batchMode && selectedFiles.length > 0" class="input-group">
+        <p><strong>已选择 {{ selectedFiles.length }} 个文件</strong></p>
+        <ul style="max-height: 200px; overflow-y: auto; list-style: none; padding: 0;">
+          <li *ngFor="let file of selectedFiles" style="padding: 5px; border-bottom: 1px solid #eee;">
+            {{ file.name }} ({{ (file.size / 1024 / 1024).toFixed(2) }} MB)
+          </li>
+        </ul>
+      </div>
+      <div *ngIf="previewUrl && !batchMode">
+        <h3>预览</h3>
+        <img [src]="previewUrl" alt="预览" class="image-preview">
+        <p><strong>文件名:</strong> {{ selectedFile?.name }}</p>
+        <p><strong>大小:</strong> {{ (selectedFile?.size || 0) / 1024 / 1024 | number:'1.2-2' }} MB</p>
+      </div>
+      <div *ngIf="previewUrl && batchMode && selectedFiles.length > 0">
+        <h3>预览（第一张）</h3>
+        <img [src]="previewUrl" alt="预览" class="image-preview">
+        <p><strong>共 {{ selectedFiles.length }} 个文件</strong></p>
+      </div>
+    </div>
+
+    <!-- RAW 解码 -->
+    <div class="tab-content" [class.active]="activeTab === 'raw'">
+      <h2>RAW 格式解码</h2>
+      <p>将 RAW 格式图像（CR2, NEF, ARW 等）转换为 JPEG 格式</p>
+      <button class="button" (click)="decodeRaw()" [disabled]="!selectedFile || rawDecoding">
+        {{ rawDecoding ? '解码中...' : '开始解码' }}
+      </button>
+      <div *ngIf="rawDecoding" class="loading">正在解码 RAW 文件...</div>
+      <div *ngIf="decodedImageUrl">
+        <h3>解码结果</h3>
+        <img [src]="decodedImageUrl" alt="解码结果" class="result-image">
+        <a [href]="decodedImageUrl" [download]="'decoded_' + (selectedFile?.name || 'image') + '.jpg'" class="button">
+          下载图片
+        </a>
+      </div>
+    </div>
+
+    <!-- 图像处理 -->
+    <div class="tab-content" [class.active]="activeTab === 'process'">
+      <h2>图像处理</h2>
+      <div *ngIf="batchMode" class="input-group" style="background: #e3f2fd; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+        <p style="margin: 0;"><strong>批量处理模式：</strong>已选择 {{ selectedFiles.length }} 个文件，将批量处理所有文件</p>
+      </div>
+      
+      <div class="input-group">
+        <div class="checkbox-group">
+          <input type="checkbox" id="addMetadataBorder" [(ngModel)]="addMetadataBorder">
+          <label for="addMetadataBorder"><strong>添加底部元数据边框</strong>（显示相机信息）</label>
+        </div>
+        <p style="font-size: 14px; color: #666; margin-left: 30px; margin-top: 5px;">
+          在照片底部添加边框，自动显示相机型号、焦距、ISO、光圈、快门速度等信息
+        </p>
+        <div *ngIf="addMetadataBorder" class="input-group" style="margin-left: 30px;">
+          <label>边框颜色</label>
+          <select [(ngModel)]="metadataBorderColor">
+            <option value="white">白色</option>
+            <option value="black">黑色</option>
+            <option value="gray">灰色</option>
+          </select>
+          <label style="margin-top: 10px;">文字颜色</label>
+          <select [(ngModel)]="metadataTextColor">
+            <option value="black">黑色</option>
+            <option value="white">白色</option>
+          </select>
+        </div>
+      </div>
+      
+      <div class="input-group">
+        <div class="checkbox-group">
+          <input type="checkbox" id="addFrame" [(ngModel)]="addFrame" [disabled]="addMetadataBorder">
+          <label for="addFrame">添加四周边框</label>
+        </div>
+        <div *ngIf="addFrame && !addMetadataBorder" class="input-group">
+          <label>边框宽度（像素）</label>
+          <input type="number" [(ngModel)]="frameWidth" min="10" max="200">
+          <label style="margin-top: 10px;">边框颜色</label>
+          <select [(ngModel)]="frameColor">
+            <option value="white">白色</option>
+            <option value="black">黑色</option>
+            <option value="gray">灰色</option>
+          </select>
+        </div>
+      </div>
+      
+      <div class="input-group">
+        <label>水印文字（可选）</label>
+        <input type="text" [(ngModel)]="watermarkText" placeholder="输入要添加的文字">
+      </div>
+      <div *ngIf="watermarkText" class="input-group">
+        <label>文字位置</label>
+        <select [(ngModel)]="textPosition">
+          <option value="top-left">左上</option>
+          <option value="top-right">右上</option>
+          <option value="bottom-left">左下</option>
+          <option value="bottom-right">右下</option>
+        </select>
+        <label style="margin-top: 10px;">文字颜色</label>
+        <select [(ngModel)]="textColor">
+          <option value="black">黑色</option>
+          <option value="white">白色</option>
+        </select>
+      </div>
+      
+      <button class="button" (click)="processImage()" [disabled]="(batchMode ? selectedFiles.length === 0 : !selectedFile) || processing || batchProcessing">
+        {{ (processing || batchProcessing) ? (batchMode ? '批量处理中...' : '处理中...') : (batchMode ? '开始批量处理' : '开始处理') }}
+      </button>
+      
+      <div *ngIf="processing || batchProcessing" class="loading">
+        {{ batchMode ? '正在批量处理图像...' : '正在处理图像...' }}
+      </div>
+      
+      <div *ngIf="batchProcessing && processedCount > 0" class="success" style="margin-top: 10px;">
+        成功处理 {{ processedCount }} 个文件
+        <span *ngIf="errorCount > 0" style="color: #c33;">，失败 {{ errorCount }} 个</span>
+      </div>
+      
+      <div *ngIf="processedImageUrl && !batchMode">
+        <h3>处理结果</h3>
+        <img [src]="processedImageUrl" alt="处理结果" class="result-image">
+        <a [href]="processedImageUrl" [download]="'processed_' + (selectedFile?.name || 'image') + '.jpg'" class="button">
+          下载图片
+        </a>
+      </div>
+      
+      <div *ngIf="processedZipUrl && batchMode">
+        <h3>批量处理完成</h3>
+        <p>已处理 {{ processedCount }} 个文件，请下载 ZIP 压缩包</p>
+        <a [href]="processedZipUrl" download="processed_images.zip" class="button">
+          下载 ZIP 压缩包
+        </a>
+      </div>
+    </div>
+
+    <!-- 质量检测 -->
+    <div class="tab-content" [class.active]="activeTab === 'quality'">
+      <h2>图像质量检测</h2>
+      <p>检测图像的清晰度、亮度、对比度、噪声等质量指标</p>
+      <button class="button" (click)="checkQuality()" [disabled]="!selectedFile || qualityChecking">
+        {{ qualityChecking ? '检测中...' : '开始检测' }}
+      </button>
+      <div *ngIf="qualityChecking" class="loading">正在检测图像质量...</div>
+      <div *ngIf="qualityResult" class="card">
+        <h3>质量检测结果</h3>
+        <div class="quality-score">
+          <span><strong>综合评分:</strong> {{ qualityResult.overall_score }} / 100</span>
+          <div class="score-bar">
+            <div class="score-fill" [style.width.%]="qualityResult.overall_score">
+              {{ qualityResult.overall_score }}
+            </div>
+          </div>
+        </div>
+        <p><strong>质量等级:</strong> {{ qualityResult.quality_level }}</p>
+        
+        <div class="quality-score">
+          <span>清晰度: {{ qualityResult.sharpness }}</span>
+          <div class="score-bar">
+            <div class="score-fill" [style.width.%]="qualityResult.sharpness"></div>
+          </div>
+        </div>
+        <div class="quality-score">
+          <span>亮度: {{ qualityResult.brightness }}</span>
+          <div class="score-bar">
+            <div class="score-fill" [style.width.%]="qualityResult.brightness"></div>
+          </div>
+        </div>
+        <div class="quality-score">
+          <span>对比度: {{ qualityResult.contrast }}</span>
+          <div class="score-bar">
+            <div class="score-fill" [style.width.%]="qualityResult.contrast"></div>
+          </div>
+        </div>
+        <div class="quality-score">
+          <span>噪声: {{ qualityResult.noise }}</span>
+          <div class="score-bar">
+            <div class="score-fill" [style.width.%]="qualityResult.noise"></div>
+          </div>
+        </div>
+        <div class="quality-score">
+          <span>分辨率: {{ qualityResult.resolution.width }} × {{ qualityResult.resolution.height }}</span>
+          <div class="score-bar">
+            <div class="score-fill" [style.width.%]="qualityResult.resolution.score"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 元数据 -->
+    <div class="tab-content" [class.active]="activeTab === 'metadata'">
+      <h2>元数据读取</h2>
+      <p>读取图像的 EXIF 和其他元数据信息</p>
+      <button class="button" (click)="readMetadata()" [disabled]="!selectedFile || metadataLoading">
+        {{ metadataLoading ? '读取中...' : '读取元数据' }}
+      </button>
+      <div *ngIf="metadataLoading" class="loading">正在读取元数据...</div>
+      <div *ngIf="metadataResult" class="card">
+        <h3>元数据信息</h3>
+        <div class="metadata-display">
+          <pre>{{ metadataResult | json }}</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<router-outlet></router-outlet>
+
